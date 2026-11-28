@@ -1976,8 +1976,14 @@ int read_options(const std::string &name, Options &options, bool suppress_printi
         options.add_double("DFT_ALPHA_C", 0.0);
         /*- Minima spin-summed density cutoff for the second derivative. Defaults to the density tolerance. -*/
         options.add_double("DFT_V2_RHO_CUTOFF", -1.0);
-        /*- The gradient regularized asymptotic correction shift value -*/
+        /*- The gradient regularized asymptotic correction shift value. For UKS this single bulk
+        shift is applied to both spin potentials (natural choice: IP - (-eps_HOMO) with the
+        alpha-spin HOMO), unless |scf__dft_grac_shift_beta_spin| is also set. -*/
         options.add_double("DFT_GRAC_SHIFT", 0.0);
+        /*- UKS only: separate gradient regularized asymptotic correction shift for the beta-spin
+        potential (e.g. IP_beta - (-eps_HOMO_beta)). If not set, |scf__dft_grac_shift| is applied
+        to both spins. -*/
+        options.add_double("DFT_GRAC_SHIFT_BETA_SPIN", 0.0);
         /*- The gradient regularized asymptotic correction alpha value -*/
         options.add_double("DFT_GRAC_ALPHA", 0.5);
         /*- The gradient regularized asymptotic correction beta value -*/

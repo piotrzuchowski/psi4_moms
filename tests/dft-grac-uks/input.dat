@@ -1,0 +1,57 @@
+#! UKS gradient regularized asymptotic correction (GRAC). The switching function acts on the
+#! total density, so a closed-shell UKS run must reproduce RKS GRAC; open-shell N atom checks the
+#! single bulk shift and the optional separate beta-spin shift (DFT_GRAC_SHIFT_BETA_SPIN).
+
+molecule ne2 {
+0 1
+Ne 0.0 0.0 0.0
+--
+0 1
+Ne 0.0 0.0 3.1
+units angstrom
+symmetry c1
+no_reorient
+no_com
+}
+
+set {
+  basis aug-cc-pvdz
+  scf_type df
+  e_convergence 1e-10
+  d_convergence 1e-9
+  dft_grac_shift 0.203293
+}
+
+set reference rks
+e_rks, wfn_rks = energy("PBE0", return_wfn=True)
+set reference uks
+e_uks, wfn_uks = energy("PBE0", return_wfn=True)
+
+compare_values(e_rks, e_uks, 9, "Ne2 PBE0AC: UKS == RKS energy")                                  #TEST
+compare_arrays(wfn_rks.epsilon_a().to_array(), wfn_uks.epsilon_a().to_array(), 8, "Ne2 eps_a")   #TEST
+compare_arrays(wfn_rks.epsilon_a().to_array(), wfn_uks.epsilon_b().to_array(), 8, "Ne2 eps_b")   #TEST
+
+molecule n {
+0 4
+N
+symmetry c1
+}
+
+clean()
+set reference uks
+set dft_grac_shift 0.10
+e_single, wfn_single = energy("PBE0", return_wfn=True, molecule=n)
+compare_values(-54.5345544160, e_single, 7, "N PBE0AC single shift energy")                      #TEST
+compare_values(-0.475236, wfn_single.epsilon_a().get(wfn_single.nalpha() - 1), 5, "N HOMO alpha")  #TEST
+compare_values(-0.720181, wfn_single.epsilon_b().get(wfn_single.nbeta() - 1), 5, "N HOMO beta")   #TEST
+
+clean()
+set dft_grac_shift_beta_spin 0.10
+e_same = energy("PBE0", molecule=n)
+compare_values(e_single, e_same, 9, "N beta-spin shift == single shift")                          #TEST
+
+clean()
+set dft_grac_shift_beta_spin 0.05
+e_spin, wfn_spin = energy("PBE0", return_wfn=True, molecule=n)
+compare_values(-54.5345452462, e_spin, 7, "N PBE0AC spin-resolved shift energy")                 #TEST
+compare_values(-0.670361, wfn_spin.epsilon_b().get(wfn_spin.nbeta() - 1), 5, "N HOMO beta (spin shift)")  #TEST

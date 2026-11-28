@@ -725,6 +725,19 @@ void VBase::set_grac_shift(double grac_shift) {
         functional_workers_[i]->set_lock(true);
     }
 }
+void VBase::set_grac_shift_spin_b(double grac_shift) {
+    if (!grac_initialized_) {
+        throw PSIEXCEPTION("VBase: set the GRAC shift before the beta-spin GRAC shift.");
+    }
+    functional_->set_lock(false);
+    functional_->set_grac_shift_spin_b(grac_shift);
+    functional_->set_lock(true);
+    for (size_t i = 0; i < num_threads_; i++) {
+        functional_workers_[i]->set_lock(false);
+        functional_workers_[i]->set_grac_shift_spin_b(grac_shift);
+        functional_workers_[i]->set_lock(true);
+    }
+}
 void VBase::print_header() const {
     outfile->Printf("  ==> DFT Potential <==\n\n");
     functional_->print("outfile", print_);
@@ -2597,10 +2610,6 @@ void UV::compute_V(std::vector<SharedMatrix> ret) {
     timer_on("UV: Form V");
     if ((D_AO_.size() != 2) || (ret.size() != 2)) {
         throw PSIEXCEPTION("V: UKS should have two D/V Matrices");
-    }
-
-    if (functional_->needs_grac()) {
-        throw PSIEXCEPTION("V: UKS cannot compute GRAC corrections.");
     }
 
     // => Special BrianQC Logic <=

@@ -153,6 +153,8 @@ void export_functional(py::module &m) {
         .def("vv10_b", &SuperFunctional::vv10_b, "The VV10 b parameter.")
         .def("vv10_c", &SuperFunctional::vv10_c, "The VV10 c parameter.")
         .def("grac_shift", &SuperFunctional::grac_shift, "Shift of the bulk potenital.")
+        .def("grac_shift_spin_b", &SuperFunctional::grac_shift_spin_b,
+             "Shift of the beta-spin bulk potential (UKS); equals grac_shift unless set separately.")
         .def("grac_alpha", &SuperFunctional::grac_alpha, "GRAC Alpha.")
         .def("grac_beta", &SuperFunctional::grac_beta, "GRAC Beta.")
         .def("density_tolerance", &SuperFunctional::density_tolerance, "Density threshold for LibXC.")
@@ -182,6 +184,8 @@ void export_functional(py::module &m) {
         .def("set_vv10_c", &SuperFunctional::set_vv10_c, "Sets the VV10 c parameter.")
         .def("set_do_vv10", &SuperFunctional::set_do_vv10, "Sets whether to do VV10 correction.")
         .def("set_grac_shift", &SuperFunctional::set_grac_shift, "Sets the GRAC bulk shift value.")
+        .def("set_grac_shift_spin_b", &SuperFunctional::set_grac_shift_spin_b,
+             "Sets a separate GRAC bulk shift for the beta-spin potential (UKS only).")
         .def("set_grac_alpha", &SuperFunctional::set_grac_alpha, "Sets the GRAC alpha parameter.")
         .def("set_grac_beta", &SuperFunctional::set_grac_beta, "Sets the GRAC beta parameter.")
         .def("set_density_tolerance", &SuperFunctional::set_density_tolerance, "Sets the density threshold for LibXC.")

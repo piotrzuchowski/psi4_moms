@@ -26,6 +26,8 @@
  * @END LICENSE
  */
 
+#include <algorithm>
+
 #include "psi4/psi4-dec.h"
 #include "psi4/libqt/qt.h"
 #include "psi4/libmints/vector.h"
@@ -64,6 +66,8 @@ void SuperFunctional::common_init() {
     c_ss_alpha_ = 0.0;
 
     grac_shift_ = 0.0;
+    grac_shift_spin_b_ = 0.0;
+    grac_spin_resolved_shift_ = false;
     grac_alpha_ = 0.5;
     grac_beta_ = 40.0;
 
@@ -135,6 +139,8 @@ std::shared_ptr<SuperFunctional> SuperFunctional::build_polarized() {
     }
     if (needs_grac()) {
         sup->grac_shift_ = grac_shift_;
+        sup->grac_shift_spin_b_ = grac_shift_spin_b_;
+        sup->grac_spin_resolved_shift_ = grac_spin_resolved_shift_;
         sup->grac_alpha_ = grac_alpha_;
         sup->grac_beta_ = grac_beta_;
         sup->set_grac_x_functional(grac_x_functional_->build_polarized());
@@ -180,6 +186,8 @@ std::shared_ptr<SuperFunctional> SuperFunctional::build_worker() {
     }
     if (needs_grac()) {
         sup->grac_shift_ = grac_shift_;
+        sup->grac_shift_spin_b_ = grac_shift_spin_b_;
+        sup->grac_spin_resolved_shift_ = grac_spin_resolved_shift_;
         sup->grac_alpha_ = grac_alpha_;
         sup->grac_beta_ = grac_beta_;
         sup->set_grac_x_functional(grac_x_functional_->build_worker());
@@ -338,7 +346,12 @@ void SuperFunctional::print(std::string out, int level) const {
         printer->Printf("   => Asymptotic Correction <=\n\n");
         printer->Printf("    X Functional        = %14s\n", grac_x_functional_->name().c_str());
         printer->Printf("    C Functional        = %14s\n", grac_c_functional_->name().c_str());
-        printer->Printf("    Bulk Shift          = %14.6f\n", grac_shift_);
+        if (grac_spin_resolved_shift_) {
+            printer->Printf("    Bulk Shift (alpha)  = %14.6f\n", grac_shift_);
+            printer->Printf("    Bulk Shift (beta)   = %14.6f\n", grac_shift_spin_b_);
+        } else {
+            printer->Printf("    Bulk Shift          = %14.6f\n", grac_shift_);
+        }
         printer->Printf("    GRAC Alpha          = %14.6f\n", grac_alpha_);
         printer->Printf("    GRAC Beta           = %14.6f\n", grac_beta_);
         printer->Printf("\n");
@@ -416,6 +429,18 @@ void SuperFunctional::set_grac_shift(double grac_shift) {
         throw PSIEXCEPTION("Set the GRAC functional before setting the shift.");
     }
     grac_shift_ = grac_shift;
+    if (!grac_spin_resolved_shift_) grac_shift_spin_b_ = grac_shift;
+}
+void SuperFunctional::set_grac_shift_spin_b(double grac_shift) {
+    can_edit();
+    if (!grac_x_functional_) {
+        throw PSIEXCEPTION("Set the GRAC functional before setting the shift.");
+    }
+    if (is_unpolarized()) {
+        throw PSIEXCEPTION("A separate beta-spin GRAC shift requires a spin-polarized (UKS) functional.");
+    }
+    grac_shift_spin_b_ = grac_shift;
+    grac_spin_resolved_shift_ = true;
 }
 void SuperFunctional::set_c_ss_alpha(double alpha) {
     can_edit();
@@ -642,7 +667,6 @@ void SuperFunctional::allocate() {
         ac_values_["V_RHO_A"] = std::make_shared<Vector>("V_RHO_A", max_points_);
         ac_values_["V_GAMMA_AA"] = std::make_shared<Vector>("V_GAMMA_AA", max_points_);
         if (is_polar) {
-            throw PSIEXCEPTION("GRAC is not implemented for UKS functionals.");
             ac_values_["V_RHO_B"] = std::make_shared<Vector>("V_RHO_B", max_points_);
             ac_values_["V_GAMMA_AB"] = std::make_shared<Vector>("V_GAMMA_AB", max_points_);
             ac_values_["V_GAMMA_BB"] = std::make_shared<Vector>("V_GAMMA_BB", max_points_);
@@ -780,49 +804,52 @@ std::map<std::string, SharedVector>& SuperFunctional::compute_functional(
             }
         }
 
-        // This is turned off by allocate for now, this doesnt appear to be quite correct.
         else {
-            throw PSIEXCEPTION("GRAC is not implemented for UKS functionals.");
-            // double* rho_a = vals.find("RHO_A")->second->pointer();
-            // double* rho_a_x = vals.find("RHO_AX")->second->pointer();
-            // double* rho_a_y = vals.find("RHO_AY")->second->pointer();
-            // double* rho_a_z = vals.find("RHO_AZ")->second->pointer();
+            const double* rho_a = vals.find("RHO_A")->second->pointer();
+            const double* rho_b = vals.find("RHO_B")->second->pointer();
+            const double* sigma_aa = vals.find("GAMMA_AA")->second->pointer();
+            const double* sigma_ab = vals.find("GAMMA_AB")->second->pointer();
+            const double* sigma_bb = vals.find("GAMMA_BB")->second->pointer();
 
-            // double* rho_b = vals.find("RHO_B")->second->pointer();
-            // double* rho_b_x = vals.find("RHO_BX")->second->pointer();
-            // double* rho_b_y = vals.find("RHO_BY")->second->pointer();
-            // double* rho_b_z = vals.find("RHO_BZ")->second->pointer();
+            double* v_rho_a = values_["V_RHO_A"]->pointer();
+            double* v_rho_b = values_["V_RHO_B"]->pointer();
+            double* v_gamma_aa = values_["V_GAMMA_AA"]->pointer();
+            double* v_gamma_ab = values_["V_GAMMA_AB"]->pointer();
+            double* v_gamma_bb = values_["V_GAMMA_BB"]->pointer();
 
-            // double* v_rho_a = values_["V_RHO_A"]->pointer();
-            // double* v_rho_b = values_["V_RHO_B"]->pointer();
-            // double* v_gamma_aa = values_["V_GAMMA_AA"]->pointer();
-            // double* v_gamma_ab = values_["V_GAMMA_AB"]->pointer();
-            // double* v_gamma_bb = values_["V_GAMMA_BB"]->pointer();
+            const double* grac_v_rho_a = ac_values_["V_RHO_A"]->pointer();
+            const double* grac_v_rho_b = ac_values_["V_RHO_B"]->pointer();
 
-            // double* grac_v_rho_a = ac_values_["V_RHO_A"]->pointer();
-            // double* grac_v_rho_b = ac_values_["V_RHO_B"]->pointer();
-            // double* grac_v_gamma_aa = ac_values_["V_GAMMA_AA"]->pointer();
-            // double* grac_v_gamma_ab = ac_values_["V_GAMMA_AB"]->pointer();
-            // double* grac_v_gamma_bb = ac_values_["V_GAMMA_BB"]->pointer();
+            const double galpha = -1.0 * grac_alpha_;
+            const double gbeta = grac_beta_;
+            const double gshift_a = grac_shift_;
+            const double gshift_b = grac_shift_spin_b_;
+            const double pow43 = 4.0 / 3.0;
+            double denx;
 
-            // const double galpha = -1.0 * grac_alpha_;
-            // const double gbeta = grac_beta_;
-            // const double gshift = grac_shift_;
+#pragma omp simd
+            for (size_t i = 0; i < npoints; i++) {
+                // Switch on the TOTAL density, x = |grad rho| / rho^(4/3), so that a
+                // closed-shell UKS calculation reproduces RKS GRAC exactly
+                const double rho = rho_a[i] + rho_b[i];
+                if (rho < 1.e-16) {
+                    denx = 1.e2;  // Will force grac_fx to 1
+                } else {
+                    const double sigma = std::max(sigma_aa[i] + 2.0 * sigma_ab[i] + sigma_bb[i], 0.0);
+                    denx = std::pow(sigma, 0.5) / std::pow(rho, pow43);
+                }
 
-            // # pragma omp simd
-            // for (size_t i = 0; i < npoints; i++){
-            //     double denx = std::fabs(rho_a_x[i] + rho_a_y[i] + rho_a_z[i] + rho_b_x[i] +
-            //                               rho_b_y[i] + rho_b_z[i]) /
-            //                     std::pow((rho_a[i] + rho_b[i]), 4.0 / 3.0);
-            //     double grac_fx = 1.0 / (1.0 + std::exp(galpha * (denx - gbeta)));
+                double grac_fx = 1.0 / (1.0 + std::exp(galpha * (denx - gbeta)));
 
-            //     v_rho_a[i] = (1.0 - grac_fx) * (v_rho_a[i] - gshift) + (grac_fx * grac_v_rho_a[i]);
-            //     v_rho_b[i] = (1.0 - grac_fx) * (v_rho_b[i] - gshift) + (grac_fx * grac_v_rho_b[i]);
+                double sr_grac_fx = (1.0 - grac_fx);
+                v_rho_a[i] = sr_grac_fx * (v_rho_a[i] - gshift_a) + (grac_fx * grac_v_rho_a[i]);
+                v_rho_b[i] = sr_grac_fx * (v_rho_b[i] - gshift_b) + (grac_fx * grac_v_rho_b[i]);
+                v_gamma_aa[i] = sr_grac_fx * v_gamma_aa[i];
+                v_gamma_ab[i] = sr_grac_fx * v_gamma_ab[i];
+                v_gamma_bb[i] = sr_grac_fx * v_gamma_bb[i];
 
-            //     v_gamma_aa[i] = ((1.0 - grac_fx) * v_gamma_aa[i]) + (grac_fx * grac_v_gamma_aa[i]);
-            //     v_gamma_ab[i] = ((1.0 - grac_fx) * v_gamma_ab[i]) + (grac_fx * grac_v_gamma_ab[i]);
-            //     v_gamma_bb[i] = ((1.0 - grac_fx) * v_gamma_bb[i]) + (grac_fx * grac_v_gamma_bb[i]);
-            // }
+                // As for RKS, the gradient of denx is neglected (DOI: 10.1002/cphc.200700504)
+            }
         }
     }
 

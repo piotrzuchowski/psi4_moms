@@ -277,8 +277,12 @@ void HF::subclass_init() {
 
     if (V_potential() != nullptr) {
         // Do the GRAC
-        if (options_.get_double("DFT_GRAC_SHIFT") != 0.0) {
+        const bool grac_spin_b = options_["DFT_GRAC_SHIFT_BETA_SPIN"].has_changed();
+        if (options_.get_double("DFT_GRAC_SHIFT") != 0.0 || grac_spin_b) {
             V_potential()->set_grac_shift(options_.get_double("DFT_GRAC_SHIFT"));
+            if (grac_spin_b) {
+                V_potential()->set_grac_shift_spin_b(options_.get_double("DFT_GRAC_SHIFT_BETA_SPIN"));
+            }
         }
 
         // Print the KS-specific stuff

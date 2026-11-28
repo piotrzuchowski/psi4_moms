@@ -86,6 +86,10 @@ class SuperFunctional {
     std::shared_ptr<Functional> grac_x_functional_;
     std::shared_ptr<Functional> grac_c_functional_;
     double grac_shift_;
+    // UKS only: bulk shift of the beta-spin potential; equals grac_shift_
+    // (single bulk shift) unless set explicitly via set_grac_shift_spin_b
+    double grac_shift_spin_b_;
+    bool grac_spin_resolved_shift_;
     double grac_alpha_;
     double grac_beta_;
 
@@ -233,6 +237,7 @@ class SuperFunctional {
     void set_vv10_b(double b);
     void set_vv10_c(double c);
     void set_grac_shift(double grac_shift);
+    void set_grac_shift_spin_b(double grac_shift);
     void set_grac_alpha(double grac_alpha);
     void set_grac_beta(double grac_beta);
     void set_density_tolerance(double cut);
@@ -259,6 +264,7 @@ class SuperFunctional {
     double vv10_b() const { return vv10_b_; }
     double vv10_c() const { return vv10_c_; }
     double grac_shift() const { return grac_shift_; }
+    double grac_shift_spin_b() const { return grac_shift_spin_b_; }
     double grac_alpha() const { return grac_alpha_; }
     double grac_beta() const { return grac_beta_; }
     double density_tolerance() const { return density_tolerance_; }

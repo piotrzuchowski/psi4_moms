@@ -130,6 +130,8 @@ class PSI_API VBase {
 
     // Set the site of the grac shift
     void set_grac_shift(double value);
+    // UKS only: separate bulk shift for the beta-spin potential
+    void set_grac_shift_spin_b(double value);
 
     /// Throws by default
     virtual void compute_V(std::vector<SharedMatrix> ret);
