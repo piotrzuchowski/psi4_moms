@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -56,8 +56,8 @@ struct MOInfo {
     Dimension frdocc;                       /* no. of frozen core orbitals per irrep */
     Dimension fruocc;                       /* no. of frozen unoccupied orbitals per irrep */
     int nvirt;                         /* total no. of (active) virtual orbitals */
-    std::vector<std::string> irr_labs; /* irrep labels */
-    char **irr_labs_lowercase;         /* irrep labels */
+    std::vector<std::string> irr_labs;           /* irrep labels */
+    std::vector<std::string> irr_labs_lowercase; /* irrep labels, lowercased */
     Dimension occpi;                        /* no. of occupied orbs. (incl. open) per irrep */
     Dimension aoccpi;                       /* no. of alpha occupied orbs. (incl. open) per irrep */
     Dimension boccpi;                       /* no. of beta occupied orbs. (incl. open) per irrep */

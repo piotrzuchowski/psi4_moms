@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -457,10 +457,11 @@ void SADGuess::run_atomic_calculations(SharedMatrix& DAO, SharedMatrix& HuckelC,
             // Number of occupied orbitals is
             nocc_a = nocc_b = nfzc + nact;
 
-            // Fractional alpha and beta occupation. Occupations are
-            // squared in the density calculation, so take the root
-            double frac_a = std::sqrt((nalpha[index] - nfzc) / nact);
-            double frac_b = std::sqrt((nbeta[index] - nfzc) / nact);
+            // Fractional alpha and beta occupation numbers
+            // form_C_and_D applies the sqrt(occ) weighting internally when building
+            // the occupation-weighted Cocc, so we hand it the raw n_i here.
+            double frac_a = (nalpha[index] - nfzc) / nact;
+            double frac_b = (nbeta[index] - nfzc) / nact;
 
             occ_a = std::make_shared<Vector>("Alpha fractional occupation", nocc_a);
             for (size_t x = 0; x < nfzc; x++) occ_a->set(x, 1.0);
@@ -958,8 +959,6 @@ void SADGuess::get_uhf_atomic_density_ooo(std::shared_ptr<BasisSet> bas, std::sh
     int sad_maxiter = options_.get_int("SAD_MAXITER");
     bool diis_rms = options_.get_bool("DIIS_RMS_ERROR");
 
-    double E_old = E;
-    int iteration = 0;
 
     // Setup DIIS
     DIISManager diis_manager(6, "SAD DIIS", DIISManager::RemovalPolicy::LargestError, DIISManager::StoragePolicy::InCore);

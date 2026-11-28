@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -31,7 +31,6 @@
 
 #include "psi4/psi4-dec.h"
 #include "psi4/libmints/vector.h"
-#include "psi4/libmints/matrix.h"
 #include "psi4/libmints/wavefunction.h"
 #include "psi4/liboptions/liboptions.h"
 #include "psi4/libqt/qt.h"
@@ -52,8 +51,8 @@ namespace fnocc {
 
 void DFCoupledCluster::CCResidual() {
     bool timer = options_.get_bool("CC_TIMINGS");
-    long int o = ndoccact;
-    long int v = nvirt;
+    int64_t o = ndoccact;
+    int64_t v = nvirt;
 
     double start;
 

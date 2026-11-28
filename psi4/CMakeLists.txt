@@ -1,9 +1,12 @@
-cmake_minimum_required(VERSION 3.19...4.0)
+cmake_minimum_required(VERSION 3.19...4.2)
 cmake_policy(SET CMP0094 NEW)
 if (POLICY CMP0167)
     # L2 not prepared for BoostConfig instead of FindBoost
     cmake_policy(SET CMP0167 OLD)
 endif ()
+if (POLICY CMP0190)
+    cmake_policy(SET CMP0190 OLD)
+endif()
 project(psi4-core
         LANGUAGES C CXX)
 # no Fortran in psi4-core proper, but language needs to be declared
@@ -137,11 +140,11 @@ if(${ENABLE_libefp})
     #list(APPEND _addons ${_loc})
     message(STATUS "${Cyan}Using pylibefp${ColourReset}: ${_loc} (version ${pylibefp_VERSION})")
 else()
-    message(STATUS "Disabled libefp ${libefp_DIR} ${pylibefp_DIR}")
+    message(STATUS "Disabled libefp ${libefp_DIR} ${pylibefp_DIR} (deferrable to runtime)")
 endif()
 
 if(${ENABLE_Einsums})
-    find_package(Einsums 1.1.2 CONFIG REQUIRED)  # edit in codedeps
+    find_package(Einsums 1.1.3 CONFIG REQUIRED)  # edit in codedeps
     get_property(_loc TARGET Einsums::Einsums PROPERTY LOCATION)
     list(APPEND _addons ${_loc})
     message(STATUS "${Cyan}Using Einsums${ColourReset}: ${_loc} (version ${Einsums_VERSION})")
@@ -180,23 +183,21 @@ if(${ENABLE_gdma})
     get_property(_loc TARGET gdma::pygdma PROPERTY LOCATION)
     message(STATUS "${Cyan}Found gdma${ColourReset}: ${_loc} (version ${gdma_VERSION})")
 else()
-    message(STATUS "Disabled gdma ${gdma_DIR}")
+    message(STATUS "Disabled gdma ${gdma_DIR} (deferrable to runtime)")
 endif()
 
-find_package(Libint2 2.8.1 CONFIG REQUIRED  # edit in codedeps
-#  COMPONENTS
-#    sss
-#    CXX_ho
-#    impure_sh
-#    "eri_c4_d0_l${MAX_AM_ERI}" eri_c3_d0_l4 eri_c2_d0_l4 onebody_d0_l4
-#     eri_c4_d1_l2              eri_c3_d1_l3 eri_c2_d1_l3 onebody_d1_l3
-#                                                         onebody_d2_l3
-#  OPTIONAL_COMPONENTS
-#     eri_c4_d2_l2              eri_c3_d2_l3 eri_c2_d2_l3
+include(custom_util)
+am_to_shell(${MAX_AM_ERI} 4 amchar)
+find_package(Libint2 2.13.1 COMPONENTS ss eri_${amchar}_d0 eri_dddd_d1 eri_ggg_d0 eri_fff_d1 eri_gg_d0 eri_ff_d1 onebody_gg_d0 onebody_ff_d1 onebody_ff_d2 CONFIG REQUIRED  # edit in codedeps
+  # REQUIRED COMPONENTS: ss; 2-, 3-, & 4-center E & G, onebody E, G, & H
+  OPTIONAL_COMPONENTS
+    eri_dddd_d2
+    eri_fff_d2
+    eri_ff_d2
   )
 get_property(_loc TARGET Libint2::int2 PROPERTY LOCATION)
-# defer until upstream provides full-dress targets get_property(Libint2_VERSION TARGET Libint2::int2 PROPERTY Libint2_VERSION)
-# defer until upstream provides full-dress targets get_property(Libint2_MAX_AM_ERI TARGET Libint2::int2 PROPERTY Libint2_MAX_AM_ERI)
+get_property(Libint2_VERSION TARGET Libint2::int2 PROPERTY Libint2_VERSION)
+get_property(Libint2_MAX_AM_ERI TARGET Libint2::int2 PROPERTY Libint2_MAX_AM_ERI)
 list(APPEND _addons ${_loc})
 message(STATUS "${Cyan}Using Libint2 ${Libint2_MAX_AM_ERI}${ColourReset}: ${_loc} (version ${Libint2_VERSION})")
 
@@ -206,16 +207,25 @@ if(${ENABLE_mdi})
     list(APPEND _addons ${_loc})
     message(STATUS "${Cyan}Using mdi${ColourReset}: ${_loc} (version ${mdi_VERSION})")
 else()
-    message(STATUS "Disabled MDI ${mdi_DIR}")
+    message(STATUS "Disabled MDI ${mdi_DIR} (deferrable to runtime)")
 endif ()
 
 if(${ENABLE_OpenOrbitalOptimizer})
-    find_package(OpenOrbitalOptimizer 0.2 CONFIG REQUIRED)
+    find_package(OpenOrbitalOptimizer 0.3 CONFIG REQUIRED)  # edit in codedeps
     get_property(_loc TARGET OpenOrbitalOptimizer::OpenOrbitalOptimizer PROPERTY LOCATION)
     list(APPEND _addons ${_loc})
     message(STATUS "${Cyan}Using OpenOrbitalOptimizer${ColourReset}: ${_loc} (version ${OpenOrbitalOptimizer_VERSION})")
 else()
     message(STATUS "Disabled OpenOrbitalOptimizer ${OpenOrbitalOptimizer_DIR}")
+endif()
+
+if(${ENABLE_OpenTrustRegion})
+    find_package(OpenTrustRegion 3.0.0 COMPONENTS int32 CONFIG REQUIRED)  # edit in codedeps
+    get_property(_loc TARGET OpenTrustRegion::OpenTrustRegion PROPERTY LOCATION)
+    list(APPEND _addons ${_loc})
+    message(STATUS "${Cyan}Using OpenTrustRegion${ColourReset}: ${_loc} (version ${OpenTrustRegion_VERSION})")
+else()
+    message(STATUS "Disabled OpenTrustRegion ${OpenTrustRegion_DIR}")
 endif ()
 
 if(${ENABLE_PCMSolver})
@@ -234,6 +244,15 @@ if(${ENABLE_simint})
     message(STATUS "${Cyan}Using simint ${simint_MAXAM}${ColourReset}: ${_loc} (version ${simint_VERSION}; vectorization ${simint_VECTOR})")
 else()
     message(STATUS "Disabled simint ${simint_DIR}")
+endif()
+
+if(${ENABLE_cint})
+    find_package(cint 6.1.2 CONFIG REQUIRED)  # edit in codedeps
+    get_property(_loc TARGET cint::cint PROPERTY LOCATION)
+    list(APPEND _addons ${_loc})
+    message(STATUS "${Cyan}Using cint${ColourReset}: ${_loc} (version ${cint_VERSION})")
+else()
+    message(STATUS "Disabled cint ${cint_DIR}")
 endif()
 
 if(${ENABLE_BrianQC})
@@ -341,11 +360,15 @@ install(FILES ${CMAKE_BINARY_DIR}/__init__.py
               ${CMAKE_BINARY_DIR}/extras.py
         DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}${PYMOD_INSTALL_LIBDIR}/psi4)
 
-
 install(
   FILES ../pytest.ini
   DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}${PYMOD_INSTALL_LIBDIR}/psi4
   )
+
+    # throttle the thousands of lines of bases, quadratures, and tests upon first install
+set(_save_CMAKE_INSTALL_MESSAGE "${CMAKE_INSTALL_MESSAGE}")
+set(CMAKE_INSTALL_MESSAGE NEVER)
+
 install(
   DIRECTORY
     ../tests/pytests/
@@ -362,6 +385,7 @@ install(
     PATTERN "f12_libint1.json"
     PATTERN "tdscf_reference_data.json"
     PATTERN "utils.py"
+    PATTERN "addon_report.py"
   )
 install(
   DIRECTORY
@@ -385,8 +409,6 @@ install(
     PATTERN "__pycache__" EXCLUDE
     PATTERN "*pyc" EXCLUDE
     # below place extra files the ctests-run-as-pytests need
-    PATTERN "adcc/formaldehyde-pe-adc1/fa_6w.pot"
-    PATTERN "adcc/formaldehyde-pe-adc2/fa_6w.pot"
     PATTERN "ci-property/grid.dat"
     PATTERN "scf-property/grid.dat"
     PATTERN "mp2-property/grid.dat"
@@ -412,8 +434,6 @@ install(DIRECTORY share/psi4/
         PATTERN "fsapt.py" EXCLUDE
     )
 
-
-
 install(FILES share/psi4/quadratures/1_x/R_avail${_endian_ext}.bin
         RENAME quadratures/1_x/R_avail.bin
         DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/psi4)
@@ -421,6 +441,8 @@ install(FILES share/psi4/quadratures/1_x/R_avail${_endian_ext}.bin
 install(FILES share/psi4/quadratures/1_x/error${_endian_ext}.bin
         RENAME quadratures/1_x/error.bin
         DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/psi4)
+
+set(CMAKE_INSTALL_MESSAGE "${_save_CMAKE_INSTALL_MESSAGE}")
 
 install(DIRECTORY include/psi4/
         DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}/psi4)

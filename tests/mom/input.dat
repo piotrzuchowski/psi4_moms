@@ -2,6 +2,15 @@
 #!
 #! MOM is designed to stabilize SCF convergence
 #! and to target excited Slater determinants directly.
+oopkg  = "ooo" if os.environ.get("_PSI4_USE_OOPKG") else "internal"
+soopkg = "otr" if os.environ.get("_PSI4_USE_OTRPKG") else "internal"
+soscf  = bool(os.environ.get("_PSI4_USE_SOSCF") or os.environ.get("_PSI4_USE_OTRPKG"))
+psi4.set_options({"orbital_optimizer_package": oopkg,
+                  "second_order_orbital_optimizer_package": soopkg,
+                  "soscf": soscf})
+compare(oopkg.upper(), psi4.core.get_global_option("ORBITAL_OPTIMIZER_PACKAGE"), f"{oopkg=}")  #TEST
+compare(soopkg.upper(), psi4.core.get_global_option("SECOND_ORDER_ORBITAL_OPTIMIZER_PACKAGE"), f"{soopkg=}")  #TEST
+
 #
 # The latter is somewhat dicey, you never know what 
 # you are going to find.
@@ -45,9 +54,6 @@ d_convergence 10
 reference rhf
 scf_type pk
 }
-
-if psi4.core.get_option("scf", "orbital_optimizer_package") != "INTERNAL":
-    psi4.set_options({"e_convergence": 9, "d_convergence": 5e-9})
 
 E = energy('scf')
 compare_values(E0, E, 9, "Ground State SCF Energy") #TEST

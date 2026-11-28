@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -133,8 +133,9 @@ void CCEnergyWavefunction::BT2() {
             global_dpd_->buf4_mat_irrep_init(&S, 0);
             global_dpd_->buf4_mat_irrep_rd(&S, 0);
 
-            rows_per_bucket = dpd_memfree() / (B_s.params->coltot[0] + moinfo_.nvirt);
-            if (rows_per_bucket > B_s.params->rowtot[0]) rows_per_bucket = B_s.params->rowtot[0];
+            rows_per_bucket =
+                dpd_rows_per_bucket(dpd_memfree(), B_s.params->coltot[0] + moinfo_.nvirt,
+                                    B_s.params->rowtot[0]);
             nbuckets = (int)ceil((double)B_s.params->rowtot[0] / (double)rows_per_bucket);
             rows_left = B_s.params->rowtot[0] % rows_per_bucket;
 

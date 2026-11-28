@@ -20,8 +20,8 @@ endmacro()
 #Syntax: option_with_print(<option name> <description> <default value>)
 #
 macro(option_with_print variable msge default)
-print_option(${variable} ${default})
-option(${variable} ${msge} ${default})
+print_option(${variable} "${default}")
+option(${variable} "${msge}" ${default})
 endmacro(option_with_print)
 
 #Wraps an option with a default other than ON/OFF and prints it
@@ -33,9 +33,9 @@ endmacro(option_with_print)
 #Syntax: option_with_default(<option name> <description> <default value>)
 #
 macro(option_with_default variable msge default)
-print_option(${variable} ${default})
+print_option(${variable} "${default}")
 if(NOT DEFINED ${variable} OR "${${variable}}" STREQUAL "")
-set(${variable} ${default} CACHE STRING ${msge} FORCE)
+set(${variable} ${default} CACHE STRING "${msge}" FORCE)
 endif()
 endmacro(option_with_default)
 
@@ -57,17 +57,18 @@ macro(psi4_add_module binlib libname sources)
       VISIBILITY_INLINES_HIDDEN 1
     )
 
-  # This provides OpenMP flags and access to BLAS/LAPACK headers
+  # Link required and optional dependencies interface libraries
+  # This ensures all modules get:
+  #   - Required deps: tgt::lapack, Libint2::cxx, Libxc::xc, gau2grid::gg
+  #   - Optional deps: all enabled addons with USING_* compile definitions
+  # PUBLIC propagation ensures transitive dependencies work correctly and
+  # USING_* compile definitions are available to modules that include headers
+  # with ifdefs (e.g., libmints/mintshelper.h includes #ifdef USING_ecpint)
   target_link_libraries(${libname}
-    PRIVATE
-      tgt::lapack
+    PUBLIC
+      psi4_required_deps
+      psi4_optional_deps
     )
-  if(MSVC)
-    target_link_libraries(${libname}
-      PRIVATE
-        Libint2::cxx
-      )
-  endif()
 
   # library modules get their headers installed
   if(${binlib} MATCHES lib)

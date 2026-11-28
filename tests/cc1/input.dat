@@ -1,5 +1,8 @@
 #! RHF-CCSD 6-31G** all-electron optimization of the H2O molecule
 
+if os.environ.get("_PSI4_USE_LIBCINT"):
+    psi4.set_options({"integral_package": "libcint"})
+
 molecule h2o {
     O
     H 1 0.97
@@ -9,9 +12,6 @@ molecule h2o {
 set {
     basis 6-31G**
 }
-
-if psi4.core.get_option("scf", "orbital_optimizer_package") != "INTERNAL":
-    psi4.set_options({"e_convergence": 9, "d_convergence": 2e-8})
 
 wfn = optimize('ccsd', return_wfn=True)[1]
 

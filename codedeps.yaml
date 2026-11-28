@@ -29,6 +29,7 @@
 #      aux_build_names: !!set          # Field optional. Use to list add'l packages needed to build Psi4 against dummy that aren't deps of dummy (e.g., mkl-devel for mkl).
 #      cmake: !!map                    # Field required. Use to specify CMake variables relevant to this package. Those starting with // aren't usually set. May involve substitutions.
 #      skip_win: !!bool                # Field optional. Use to list packages not adapted for Windows. Perhaps should be in 'use' block?
+#      brings_psi4: !!bool             # Field optional. Use to indicate its conda pkg brings Psi4 as a dep, so needs to be commented for a Psi4 *build* env.
 
 data:
 
@@ -49,7 +50,7 @@ data:
     conda:
       channel: conda-forge
       name: c-compiler
-      constraint: null
+      constraint: "<2"
       cmake:
         # {CMAKE_CXX_COMPILER_ID}_{Conda_platform}
         GNU_linux-64:
@@ -93,12 +94,18 @@ data:
     conda:
       channel: conda-forge
       name: cxx-compiler
-      constraint: null
+      constraint: "<2"
       aux_build_names:
         linux-64:
           - "//dpcpp_linux-64"
         win-64:
-          - "libgcc<14.3"
+        #   - "libgcc<14.3"
+          - libwinpthread=12.0.0.r4.gg4f2fc60ca=h57928b3_10
+          - libgcc=16.1.0=h110b43a_1
+          - libgfortran=16.1.0=h719f0c7_1
+          - libgfortran5=16.1.0=h94075d5_1
+          - libgomp=16.1.0=h8ee18e1_1
+          - libstdcxx=16.1.0=hae5796f_1
       aux_build_names_note:
         "libgcc<14.3": "Avoid 'specified procedure could not be found' DLL error."
         "clangdev=17.0.6": "For win-64, this clang (avoid omp problem with v19, v20) intel-openmp for openmp, and =*=24*mkl for libblas constraint (MKL 2024.2.2 gives wrong results, so 24*mkl requests 2024.1.0.) worked well together."
@@ -146,9 +153,12 @@ data:
     conda:
       channel: conda-forge
       name: fortran-compiler
-      constraint: null
+      constraint: "<2"
       skip_win: true
       skip_win_note: "Presently pulls in an old Flang."
+      aux_build_names:
+        linux-64:
+          - "//ifx_linux-64"
       cmake:
         # {CMAKE_CXX_COMPILER_ID}_{Conda_platform}
         GNU_linux-64:
@@ -170,7 +180,8 @@ data:
           LIBC_INTERJECT:         "\"-liomp5 -Wl,-Bstatic -lifport -lifcoremt_pic -Wl,-Bdynamic\""
           //CMAKE_Fortran_FLAGS:  null
         IntelLLVM_linux-64:
-          dummy: dummy
+          CMAKE_Fortran_COMPILER: "\"${CONDA_PREFIX}/bin/ifx;--target=${HOST};--gcc-toolchain=${CONDA_PREFIX};--sysroot=${CONDA_PREFIX}/${HOST}/sysroot\""
+          //CMAKE_Fortran_FLAGS:  null
         AppleClang_osx-arm64: null
         byo:
           //CMAKE_Fortran_COMPILER: null
@@ -191,8 +202,10 @@ data:
       constraint: null
       aux_build_names:
         - pip
+        - python-gil
       aux_build_names_note:
         pip: "Package installer not strictly needed but needs to be tied to this python if used."
+        "python-gil": "Safety of free-threading uncertain, so avoid for now."
       cmake:
         Python_EXECUTABLE:
           unix: ${CONDA_PREFIX}/bin/python
@@ -295,12 +308,13 @@ data:
       host: github
       account: dftd3
       name: simple-dftd3
-      commit: v0.7.0  # TODO not in psi src
+      commit: v1.3.0
     cmake: null
     conda:
       channel: conda-forge
       name: dftd3-python
-      constraint: ">=1.0"
+      constraint: ">=1.3.0"
+      constraint_note: "v1.3.0 provides QCSchema v2 compatibility."
       cmake:
         CMAKE_PROGRAM_PATH: ${CONDA_PREFIX}/bin
       cmake_note: "Primarily OTF runtime detected. With package present, CMake detection only relevant for CTest."
@@ -435,39 +449,37 @@ data:
       host: github
       account: evaleev
       name: libint
-      commit: v2.8.1
+      commit: v2.14.1
     cmake:
       name: Libint2
-      constraint: 2.8.1
+      constraint: 2.13.1
+      constraint_note: "Minimum the libmints src strictly needs is v2.8.0 to provide rt-switchable solid harmonics ordering. Minimum to work with the src and buildsys unchanged is v2.13.0 to provide CMake codes and C++ functions to introspect supported integrals. It is possible to use >=2.8.1,<2.13.0 with Psi4 provided you revert the find_package() and interface sugar (e.g., libint2_citation) added by https://github.com/psi4/psi4/pull/3353 ."
       target: Libint2::cxx
-    #  components:
-    #    - gss
-    #    - CXX_ho
-    #    - impure_sh
-    #    - "eri_c4_d0_l${MAX_AM_ERI}"
-    #    - eri_c4_d1_l2
-    #    - eri_c4_d2_l2
-    #    - eri_c3_d0_l4
-    #    - eri_c3_d1_l3
-    #    - eri_c3_d2_l3
-    #    - eri_c2_d0_l4
-    #    - eri_c2_d1_l3
-    #    - eri_c2_d2_l3
-    #    - onebody_d0_l4
-    #    - onebody_d1_l3
-    #    - onebody_d2_l3
+      components:
+        - ss
+        - "eri_${amchar}_d0"
+        - eri_dddd_d1
+        - eri_ggg_d0
+        - eri_fff_d1
+        - eri_gg_d0
+        - eri_ff_d1
+        - onebody_gg_d0
+        - onebody_ff_d1
+        - onebody_ff_d2
     conda:
       channel: conda-forge
       name: libint
-      name_note: "On the psi4 channel, libint/libint2 were used c.2021-23 to distinguish v1/v2. c-f always used libint as the package name. Starting with the v2.8 reunification with upstream, the supplementary 'bigAM' packages published on the psi4 channel will use the name libint for consistency with c-f."
+      name_note: "On the psi4 channel, libint/libint2 were used c.2021-23 to distinguish v1/v2. c-f always used libint as the package name. Starting with the v2.8 reunification with upstream, the supplementary 'bigAM' packages published on the psi4 channel will use the name libint for consistency with c-f. With libcint taking over routine high-AM supplementary roles, no psi4 channel packages are presently useable w/o moderate cmake workarounds."
       constraint: null
-      constraint_note: "v2.8.0 provides rt-switchable ordering (src) and derivative integrals (build)."
+      constraint_note: "v2.13.1 provides introspection of supported integrals (cmake+cmake)."
       aux_build_names:
-        - //psi4::libint
-        - libboost-headers
-        - eigen
+        - libint-cxx-devel
+        - "//libint<2.14"
+        - "//libint-cxx-devel=*=lite*"
       aux_build_names_note:
-        "//psi4::libint": "Optionally for linux-64, an AM=7 build is available here."
+        libint-cxx-devel: "Required to bring libboost-headers and eigen to compile against."
+        "//libint<2.14": "Optionally, use libint=2.13.1 but add libboost-headers and eigen, too."
+        "//libint-cxx-devel=*=lite*": "Optionally for linux-64, use a low-AM libint to be supplemented with libcint. Needs `-DMAX_AM_ERI=4`"
       cmake:
         BOOST_ROOT:
           unix: ${CONDA_PREFIX}
@@ -663,13 +675,15 @@ data:
         - sphinx-automodapi
         - sphinx-autodoc-typehints
         - sphinx-tabs
-        - autodoc-pydantic=1
+        - autodoc-pydantic=2
         - qcportal
-        - "gxx_linux-64=14.3.0=hc876b51_14"
         - "setuptools<82.0.0"
+        - sphobjinv
+        - qcmanybody
       aux_build_names_note:
         qcportal: "Required for docs to resolve objects in pydantic classes."
-        "gxx_linux-64=14.3.0=hc876b51_14": "Temporary for Linux only; rm for Mac."
+        sphobjinv: "Required for easy debugging in CI, not needed for local docs build."
+        qcmanybody: "Required for docs to resolve objects in pydantic classes."
       cmake:
         SPHINX_ROOT: ${CONDA_PREFIX}
         //SPHINXMAN_STRICT: OFF
@@ -727,7 +741,7 @@ data:
       host: github
       account: pybind
       name: pybind11
-      commit: v2.13.1
+      commit: v2.13.6
     cmake:
       name: pybind11  # detect Python before pybind11
       constraint: 2.12.0
@@ -959,6 +973,7 @@ data:
       cmake_note: "Primarily OTF runtime detected."
       skip_win: true
       skip_win_note: "Temporary until a llvm-openmp psi4 package available on Windows to satisfy solving resp's deps."
+      brings_psi4: true
 
   - project: openfermionpsi4
     use:
@@ -998,23 +1013,25 @@ data:
       host: github
       account: MolSSI
       name: QCElemental
-      commit: v0.29.0
+      commit: v0.50.4
+      githttps: true
     cmake:
       name: qcelemental
-      constraint: "ATLEAST 0.28.0"
+      constraint: "ATLEAST 0.50.4"
       target: null
     conda:
       channel: conda-forge
       name: qcelemental
-      constraint: null
+      constraint: ">=0.50.4"
+      constraint_note: "v0.50 needed for QCSchema v2."
       aux_run_names:
         - msgpack-python
         - networkx
         - setuptools
-        - "pydantic>=1.10.17,!=1.10.22,<3"
+        - "pydantic>=2.11.0,<3"
       aux_run_names_note:
         "setuptools": "Needed for qcelemental cmake detection."
-        "pydantic>=1.10.17,!=1.10.22,<3": "Allow uniform access to Pydantic v1 API. Issues with 22 and autodoc."
+        "pydantic>=2.11.0,<3": "For Py v3.14, require Pydantic v2.12."
       cmake:
         //CMAKE_INSIST_FIND_PACKAGE_qcelemental: true
         //CMAKE_DISABLE_FIND_PACKAGE_qcelemental: true
@@ -1152,8 +1169,8 @@ data:
     conda:
       channel: conda-forge
       name: pymdi
-      constraint: null
-      constraint_note: "v1.2 has breaking API change."
+      constraint: "=*=*nompi*"
+      constraint_note: "v1.2 has breaking API change. nompi variant not required."
       cmake: null
       cmake_note: "Primarily OTF runtime detected. With package present, CMake enabling through ENABLE_mdi is inconsequential."
 
@@ -1184,16 +1201,17 @@ data:
       host: github
       account: MolSSI
       name: QCEngine
-      commit: v0.33.0
+      commit: v0.52.0
+      githttps: true
     cmake:
       name: qcengine
-      constraint: ATLEAST 0.28.1
+      constraint: ATLEAST 0.52.0
       target:
     conda:
       channel: conda-forge
       name: qcengine
-      constraint: null
-      constraint_note: "v0.33 has SAPT0-D4 parameters"
+      constraint: ">=0.52.0"
+      constraint_note: "v0.50 needed for QCSchema v2 and SAPT*-D4 parameters. v0.52 for dftd3 hessians."
       cmake:
         //CMAKE_INSIST_FIND_PACKAGE_qcengine: true
         //CMAKE_DISABLE_FIND_PACKAGE_qcengine: true
@@ -1211,16 +1229,18 @@ data:
       host: github
       account: dftd4
       name: dftd4
-      commit: v3.5.0
-      commit_note: "v3.5.0 needed for r2scan3c, b97-3c"
+      commit: v4.1.0
+      commit_note: "v4.1.0 needed for QCSchema v2, v3.5.0 needed for r2scan3c, b97-3c"
     cmake: null
     conda:
       channel: conda-forge
       name: dftd4-python
-      name_note: "Equivalent to psi4::dftd4 . toml needed for qcengine/dftd4-python interface."
-      constraint: null
+      constraint: ">=4.1.0"
+      constraint_note: "v4.1.0 provides QCSchema v2 compatibility."
       aux_run_names:
         - toml
+      aux_run_names_note:
+        toml: "Needed for qcengine/dftd4-python interface."
       cmake:
         CMAKE_PROGRAM_PATH: ${CONDA_PREFIX}/bin
       cmake_note: "Primarily OTF runtime detected. With package present, CMake detection only relevant for CTest."
@@ -1265,14 +1285,14 @@ data:
       host: github
       account: MolSSI
       name: QCFractal
-      commit: v0.52
-      commit_note: "Includes snowflake fix at v0.52."
+      commit: v0.71
+      commit_note: "Includes QCSchema v2 handling and postgres update at v0.71."
     cmake: null
     conda:
       channel: conda-forge
       name: qcfractal
-      constraint: ">=0.60,!=0.62"
-      constraint_note: "v0.60 includes new compute_tag syntax. v0.62 hangs for snowflake jobs."
+      constraint: ">=0.70"
+      constraint_note: "v0.70 starts handling QCSchema v2."
       aux_run_names:
         - postgresql
       aux_run_names_note:
@@ -1337,14 +1357,15 @@ data:
       host: github
       account: psi-rking
       name: optking
-      commit: 0.4.2
+      commit: 0.5.0
     cmake:
       name: optking
-      constraint: ATLEAST 0.4.2
+      constraint: ATLEAST 0.5.0
     conda:
       channel: conda-forge
       name: optking
-      constraint: null
+      constraint: ">=0.5.0"
+      constraint_note: "v0.5.0 has QCSchema v2 compatibility."
       cmake:
         //CMAKE_INSIST_FIND_PACKAGE_optking: true
         //CMAKE_DISABLE_FIND_PACKAGE_optking: true
@@ -1390,20 +1411,19 @@ data:
       host: github
       account: Einsums
       name: Einsums
-      commit: v1.1.2
+      commit: v1.1.3
     cmake:
       name: Einsums
-      constraint: 1.1.2
+      constraint: 1.1.3
       target: Einsums::Einsums
     #  components:
     #  ENABLE_Einsums
     conda:
       channel: conda-forge
       name: pyeinsums
-      constraint: ">=1.1.2"
-      constraint_note: "v1 changes interface, and 1.0.3 needed for Linux to compile against."
+      constraint: ">=1.1.3,!=1.1.4"
+      constraint_note: "v1 changes interface, and 1.1.3 needed for clean import (for qcengine), and 1.1.4 has libatomic forced on mac."
       aux_build_names:
-        - range-v3
         - zlib
         - hdf5
       aux_build_names_note:
@@ -1463,10 +1483,23 @@ data:
       name: gauxc
       constraint: null
       target: gauxc::gauxc
-    #  components:
-    #  ENABLE_gauxc
+      components: null
     #  gauxc_ENABLE_GPU
-    conda: null
+    #  zstandard for testing
+    conda:
+      channel: conda-forge
+      name: gauxc
+      constraint: null
+      skip_win: true
+      cmake:
+        ENABLE_gauxc: true
+        gauxc_DIR:
+          unix: ${CONDA_PREFIX}/lib/cmake/gauxc
+        //CMAKE_INSIST_FIND_PACKAGE_gauxc: true
+        //CMAKE_DISABLE_FIND_PACKAGE_gauxc: true
+      aux_build_names:
+        - exchcxx
+        - highfive
 
   - project: h5py
     use:
@@ -1490,30 +1523,32 @@ data:
   - project: qcmanybody
     use:
       added: "1.10"
-      required: true
-      required_note: "Allows BSSE treatments and MBE analyses. Prior to v1.10, internal code was used."
+      required: false
+      required_note: "Allows BSSE treatments and MBE analyses. Optional for v1.12. Required for v1.10 & 1.11. Prior to v1.10, internal code was used."
       buildable: true
-      buildtime: true
+      buildtime: false
       buildtime_note: "buildtime for cmake checks; otherwise, runtime."
       cms: true
     repository:
       host: github
       account: MolSSI
       name: QCManyBody
-      commit: v0.5.1
+      commit: v0.7.1
       githttps: true
     cmake:
       name: qcmanybody
-      constraint: "ATLEAST 0.5.1"
+      constraint: "ATLEAST 0.7.1"
+      enable: "ENABLE_qcmanybody"
       target: null
     conda:
       channel: conda-forge
       name: qcmanybody
-      constraint: ">=0.5.1"
+      constraint: ">=0.7.1"
       cmake:
+        ENABLE_qcmanybody: true
         //CMAKE_INSIST_FIND_PACKAGE_qcmanybody: true
         //CMAKE_DISABLE_FIND_PACKAGE_qcmanybody: true
-      cmake_note: "Primarily OTF runtime detected."
+      cmake_note: "Primarily OTF runtime detected. With package present, CMake enabling only relevant for CTest."
 
   - project: openorbitaloptimizer
     use:
@@ -1526,15 +1561,15 @@ data:
       host: github
       account: SusiLehtola
       name: OpenOrbitalOptimizer
-      commit: v0.2.0
+      commit: v0.3.0
     cmake:
       name: OpenOrbitalOptimizer
-      constraint: "0.2"
+      constraint: "0.3"
       target: OpenOrbitalOptimizer::OpenOrbitalOptimizer
     conda:
       channel: conda-forge
       name: openorbitaloptimizer
-      constraint: null
+      constraint: ">=0.3.0"
       aux_build_names:
         - armadillo
       skip_win: true
@@ -1564,3 +1599,67 @@ data:
       constraint: null
       cmake: null
       cmake_note: "Primarily OTF runtime detected."
+
+  - project: opentrustregion
+    use:
+      added: 1.12
+      required: false
+      buildable: true
+      buildtime: true
+      cms: true
+    repository:
+      host: github
+      account: eriksen-lab
+      name: opentrustregion
+      commit: v3.0.0
+    cmake:
+      name: OpenTrustRegion
+      constraint: "3.0.0"
+      components:
+        - int32
+      target: OpenTrustRegion::OpenTrustRegion
+    conda:
+      channel: conda-forge
+      name: opentrustregion
+      constraint: null
+      cmake:
+        ENABLE_OpenTrustRegion: true
+        OpenTrustRegion_DIR:
+          unix: ${CONDA_PREFIX}/lib/cmake/OpenTrustRegion
+          win-64: ${CONDA_PREFIX}/Library/OpenTrustRegion/CMake
+        //CMAKE_INSIST_FIND_PACKAGE_OpenTrustRegion: true
+        //CMAKE_DISABLE_FIND_PACKAGE_OpenTrustRegion: true
+
+  - project: libcint
+    use:
+      added: 1.12
+      required: false
+      required_note: "Allows using the libcint two-electron integral library."
+      buildable: true
+      buildtime: true
+      cms: true
+      doi: "10.1002/jcc.23981"
+    repository:
+      host: github
+      account: sunqm
+      name: libcint
+      name_note: "sunqm/qcint repo is also usable (note GPL)"
+      commit: v6.2.0
+    cmake:
+      name: cint
+      constraint: "6.1.2"
+      constraint_note: "v6.2.0 installs a CMake config and correctly screens integrals of diffuse high-l primitives. For v6.1.x, psi4 synthesizes the config from LIBCINT_LIBRARY and LIBCINT_INCLUDE_DIR and works around the screening at run time. Building from source gets v6.2.0."
+      target: cint::cint
+    conda:
+      channel: conda-forge
+      name: libcint
+      constraint: ">=6.1.2"
+      cmake:
+        ENABLE_cint: true
+        cint_DIR:
+          unix: ${CONDA_PREFIX}/lib/cmake/cint
+          win-64: ${CONDA_PREFIX}/Library/lib/cmake/cint
+        //cint_LIBRARY: null
+        //cint_INCLUDE_DIR: null
+        //CMAKE_INSIST_FIND_PACKAGE_cint: true
+        //CMAKE_DISABLE_FIND_PACKAGE_cint: true

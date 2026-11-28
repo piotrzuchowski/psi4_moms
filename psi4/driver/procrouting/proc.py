@@ -3,7 +3,7 @@
 #
 # Psi4: an open-source quantum chemistry software package
 #
-# Copyright (c) 2007-2025 The Psi4 Developers.
+# Copyright (c) 2007-2026 The Psi4 Developers.
 #
 # The copyrights for code used from other parties are included in
 # the corresponding files.
@@ -1694,10 +1694,10 @@ def _set_external_potentials_to_wavefunction(external_potential: Union[List, Dic
             # charges smeared over space as a Gaussian fn are conveniently computed
             #   with BS machinery, but need to undo ordinary BS normalization
             corediffbasis = core.BasisSet.construct_from_pydict(diffmol, diffbas, puream)
-            corediffbasis.convert_sap_contraction()
+            corediffbasis.negative_gaussian_normalization_to_coefficients()
 
-            frag_ep.addBasis(corediffbasis, charges)
-            total_ep.addBasis(corediffbasis, charges)
+            frag_ep.addGaussian(corediffbasis, charges)
+            total_ep.addGaussian(corediffbasis, charges)
 
         wfn.set_potential_variable(frag, frag_ep)
     wfn.set_external_potential(total_ep)
@@ -1816,9 +1816,10 @@ def scf_helper(name, post_scf=True, **kwargs):
     if do_timer:
         core.tstart()
 
-    # Second-order SCF requires non-symmetric density matrix support
+    # Second-order SCF requires non-symmetric density matrix support and full Fock builds
     if core.get_option('SCF', 'SOSCF'):
         proc_util.check_non_symmetric_jk_density("Second-order SCF")
+        proc_util.check_incremental_fock("Second-order SCF")
 
     # sort out cast_up settings. no need to stash these since only read, never reset
     cast = False
@@ -2086,13 +2087,7 @@ def scf_helper(name, post_scf=True, **kwargs):
         filename = core.get_writer_file_prefix(scf_molecule.name()) + ".molden"
         dovirt = bool(core.get_option("SCF", "MOLDEN_WITH_VIRTUAL"))
 
-        occa = scf_wfn.occupation_a()
-        occb = scf_wfn.occupation_a()
-
-        mw = core.MoldenWriter(scf_wfn)
-        mw.write(filename, scf_wfn.Ca(), scf_wfn.Cb(), scf_wfn.epsilon_a(),
-                 scf_wfn.epsilon_b(), scf_wfn.occupation_a(),
-                 scf_wfn.occupation_b(), dovirt)
+        scf_wfn.write_molden(filename, dovirt, False)
 
     # Write checkpoint file (orbitals and basis); Can be disabled, e.g., for findif displacements
     if write_checkpoint_file and isinstance(_chkfile, str):

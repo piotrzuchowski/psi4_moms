@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -86,6 +86,8 @@ ShellRotation::ShellRotation(int a, SymmetryOperation& so, const IntegralFactory
 ShellRotation::~ShellRotation() { done(); }
 
 ShellRotation& ShellRotation::operator=(const ShellRotation& other) {
+    if (this == &other) return *this;
+
     done();
 
     n_ = other.n_;

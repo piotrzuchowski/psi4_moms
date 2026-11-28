@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -49,8 +49,6 @@
 #include "psi4/libqt/qt.h"
 #include "psi4/psi4-dec.h"
 #include "psi4/libmints/wavefunction.h"
-#include "psi4/libmints/matrix.h"
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -350,7 +348,6 @@ double CCLambdaWavefunction::compute_energy() {
 // must be fixed with options later for excited states
 void CCLambdaWavefunction::init_io() {
     int i, num_unparsed;
-    char *lbl, *argv_unparsed[100];
 
     params.all = 0;  /* do all Ls including ground state */
     params.zeta = 0; /* only do ground-state L */
@@ -517,7 +514,6 @@ void L_clean(const struct L_Params& L_params) {
     int L_irr, i;
     dpdfile2 LIA, Lia;
     dpdbuf4 LIJAB, Lijab, LIjAb;
-    char lbl[80];
 
     L_irr = L_params.irrep;
 

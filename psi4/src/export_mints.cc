@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -54,6 +54,9 @@
 #include "psi4/libmints/mintshelper.h"
 #include "psi4/libmints/multipolesymmetry.h"
 #include "psi4/libmints/eri.h"
+#ifdef USING_cint
+#include "psi4/libmints/libcinteri.h"
+#endif
 #include "psi4/libmints/molecule.h"
 #include "psi4/libmints/3coverlap.h"
 #include "psi4/libmints/potential_erf.h"
@@ -585,6 +588,8 @@ void export_mints(py::module& m) {
         .def("absmax", &Matrix::absmax, "Returns the absolute maximum value")
         .def("scale_row", &Matrix::scale_row, "Scales row m of irrep h by a", "h"_a, "m"_a, "a"_a)
         .def("scale_column", &Matrix::scale_column, "Scales column n of irrep h by a", "h"_a, "n"_a, "a"_a)
+        .def("swap_columns", &Matrix::swap_columns, "Swaps columns i and j in irrep h", "h"_a, "i"_a, "j"_a)
+        .def("sort_cols", &Matrix::sort_cols, "Permutes the columns of each irrep by sortvec", "sortvec"_a)
         .def("transform", matrix_one(&Matrix::transform), "Transform this matrix with transformer", "transformer"_a)
         .def("transform", matrix_two(&Matrix::transform), "Transform A with transformer", "a"_a, "transformer"_a)
         .def("back_transform", matrix_one(&Matrix::back_transform), "Backtransform this with transformer",
@@ -1257,7 +1262,8 @@ void export_mints(py::module& m) {
             auto capsule = py::capsule(phi_ao, [](void *phi_ao) { delete reinterpret_cast<std::vector<double>*>(phi_ao); });
             basis.compute_phi(phi_ao->data(), x, y, z);
             return py::array(phi_ao->size(), phi_ao->data(), capsule);
-        }, "Calculate the value of all basis functions at a given point x, y, and z");
+        }, "Calculate the value of all basis functions at a given point x, y, and z")
+        .def("negative_gaussian_normalization_to_coefficients", &BasisSet::negative_gaussian_normalization_to_coefficients, "Remove normalization from an s-function basis set and negate. Not idempotent");
 
     typedef void (OneBodyAOInt::*vecmatrix_version)(std::vector<SharedMatrix>&);
     py::class_<OneBodyAOInt, std::shared_ptr<OneBodyAOInt>> pyOneBodyAOInt(
@@ -1329,6 +1335,16 @@ void export_mints(py::module& m) {
 
     py::class_<Libint2ERI, std::unique_ptr<Libint2ERI>>(m, "ERI", pyTwoBodyAOInt,
                                                         "Computes normal two electron repulsion integrals");
+#ifdef USING_cint
+    // IntegralFactory returns these as std::unique_ptr<TwoBodyAOInt>; pybind11 needs the concrete types
+    // registered with a matching unique_ptr holder (TwoBodyAOInt's is shared_ptr).
+    py::class_<LibcintERI, std::unique_ptr<LibcintERI>>(m, "LibcintERI", pyTwoBodyAOInt,
+                                                        "Computes two-electron repulsion integrals with libcint");
+    py::class_<LibcintErfERI, std::unique_ptr<LibcintErfERI>>(m, "LibcintErfERI", pyTwoBodyAOInt,
+                                                              "Computes erf two-electron integrals with libcint");
+    py::class_<LibcintErfComplementERI, std::unique_ptr<LibcintErfComplementERI>>(
+        m, "LibcintErfComplementERI", pyTwoBodyAOInt, "Computes erfc two-electron integrals with libcint");
+#endif
 
     py::class_<AOShellCombinationsIterator, std::shared_ptr<AOShellCombinationsIterator>>(m,
                                                                                           "AOShellCombinationsIterator")
@@ -1461,6 +1477,8 @@ void export_mints(py::module& m) {
              "Returns petite list which transforms AO basis functions to SO's, \
               setting argument to true is for Cartesian basis, false is for Spherical Harmonic basis",
              "include_pure_transform"_a)
+        .def("cartao_to_ao_transform", &MintsHelper::cartao_to_ao_transform,
+             "Returns CartAO->AO (cartesian->basis-function) transform matrix of shape (nbf, nao). Use with petite_list1(False) to reproduce deprecated petite_list1(include_pure_transform=True).")
 
         // Integral builders
         .def("integral", &MintsHelper::integral, "Integral factory being used")
@@ -1639,21 +1657,28 @@ void export_mints(py::module& m) {
                     "Given combined basis sets, it constructs an orthogonalized \
                     space with the same span. Linearly dependent orbitals are thrown out. \
                     The first argument, combined, is the two basis sets together but unorthogonalized \
-                    The second argument, lindep_tol, is the tolerance for linear dependencies",
-                    "combined"_a, "lindep_tol"_a = 1.e-6);
+                    The second argument, lindep_tol, is the tolerance for linear dependencies \
+                    The third argument, cholesky_tol, is the tolerance for the partial Cholesky decomposition \
+                    used when the overlap is too ill conditioned for canonical orthogonalization",
+                    "combined"_a, "lindep_tol"_a = 1.e-6, "cholesky_tol"_a = 1.e-8);
 
     py::class_<ExternalPotential, std::shared_ptr<ExternalPotential>>(
         m, "ExternalPotential", "Stores external potential field, computes external potential matrix")
         .def(py::init<>())
         .def("setName", &ExternalPotential::setName, "Sets the name")
-        .def("addCharge", &ExternalPotential::addCharge, "Add a charge Z at (x,y,z)", "Z"_a, "x"_a, "y"_a, "z"_a)
+        .def("addCharge", &ExternalPotential::addCharge, "Add a charge Q at (x,y,z)", "Q"_a, "x"_a, "y"_a, "z"_a)
         .def("getCharges", &ExternalPotential::getCharges, "Get the vector of charge tuples")
+        .def("getGaussians", &ExternalPotential::getGaussians,
+             "Get the vector of tuples for diffuse charges, each being a paired basis set of S Gaussian functions and a vector of charge coefficients")
+        .def("getMatrix", &ExternalPotential::getMatrix, "Get the vector one-electron potential matrix")
         .def("appendCharges", &ExternalPotential::appendCharges,
              "Append a vector of charge tuples to a current ExternalPotential")
-        .def("addBasis", &ExternalPotential::addBasis, "Add a basis of S auxiliary functions with DF coefficients",
+        .def("addGaussian", &ExternalPotential::addGaussian, "Add a basis of S Gaussian functions with charge coefficients",
              "basis"_a, "coefs"_a)
         .def("setMatrix", &ExternalPotential::setMatrix, "Add a one-electron potential matrix", "V"_a)
         .def("gradient_on_charges", &ExternalPotential::gradient_on_charges, "Get the gradient on the embedded charges")
+        .def("gradients_on_gaussians", &ExternalPotential::gradients_on_gaussians,
+             "Get the gradients on the embedded diffuse charge densities")
         .def("clear", &ExternalPotential::clear, "Reset the field to zero (eliminates all entries)")
         .def("computePotentialMatrix", &ExternalPotential::computePotentialMatrix,
              "Compute the external potential matrix in the given basis set", "basis"_a)
@@ -1752,11 +1777,10 @@ void export_mints(py::module& m) {
     m.def("libint2_supports", [](const std::string& comp) { return libint2::supports(comp); },
        "Whether the linked Libint2 supports a particular ordering or integral type/derivative/AM. Use maximally uniform AM for latter.");
 
-    // when L2 is pure cmake
-    // m.def("libint2_citation", []() {
-    //        const std::string cit = "    Version " + libint2::libint_version_string(true) + "\n    " +
-    //            "Edward F. Valeev, http://libint.valeyev.net/" + " (" + libint2::libint_reference_doi() + ")";
-    //        return cit;
-    //    },
-    //    "Citation blurb for Libint2");
+    m.def("libint2_citation", []() {
+           const std::string cit = "    Version " + libint2::libint_version_string(true) + "\n    " +
+               "Edward F. Valeev, http://libint.valeyev.net/" + " (" + libint2::libint_reference_doi() + ")";
+           return cit;
+       },
+       "Citation blurb for Libint2");
 }

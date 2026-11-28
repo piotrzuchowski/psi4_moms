@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -402,7 +402,7 @@ class PSI_API Molecule {
     Matrix distance_matrix() const;
 
     /// Compute inertia tensor.
-    Matrix* inertia_tensor() const;
+    SharedMatrix inertia_tensor() const;
 
     /// Compute the rotational constants and return them in wavenumbers
     Vector rotational_constants(double tol = FULL_PG_TOL) const;

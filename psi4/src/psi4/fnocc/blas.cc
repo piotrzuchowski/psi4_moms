@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -27,6 +27,8 @@
  */
 
 #include "blas.h"
+
+#include <cstdint>
 #include <cstdlib>
 
 #include "psi4/pragma.h"
@@ -35,7 +37,7 @@ namespace psi {
 namespace fnocc {
 
 // position in a symmetric packed matrix
-long int Position(long int i, long int j) {
+int64_t Position(int64_t i, int64_t j) {
     if (i < j) {
         return ((j * (j + 1)) >> 1) + i;
     }

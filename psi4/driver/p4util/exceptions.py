@@ -3,7 +3,7 @@
 #
 # Psi4: an open-source quantum chemistry software package
 #
-# Copyright (c) 2007-2025 The Psi4 Developers.
+# Copyright (c) 2007-2026 The Psi4 Developers.
 #
 # The copyrights for code used from other parties are included in
 # the corresponding files.
@@ -270,8 +270,9 @@ class SCFConvergenceError(ConvergenceError):
         wfn: core.Wavefunction,
         e_conv: float,
         d_conv: float,
+        additional_info: Optional[str] = None,
     ):
-        ConvergenceError.__init__(self, eqn_description, iteration)
+        ConvergenceError.__init__(self, eqn_description, iteration, additional_info)
         self.e_conv = e_conv
         self.d_conv = d_conv
         self.wfn = wfn

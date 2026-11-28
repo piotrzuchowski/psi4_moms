@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -259,13 +259,13 @@ void DFHelper::AO_core(bool set_AO_core=true) {
         } else if (subalgo_ == "INCORE") {
             if (memory_ < required_core_size_) {
                 throw PSIEXCEPTION("SCF_SUBTYPE=INCORE was specified, but there is not enough memory to do in-core! Increase the amount of memory allocated to Psi4 or allow for out-of-core to be used.\n");
-	        } else {
+            } else {
                 AO_core_ = true;
 
-	        if (print_lvl_ > 0) {
+                if (print_lvl_ > 0) {
                     outfile->Printf("  SCF_SUBTYPE=INCORE selected. In-core MEM_DF algorithm will be used.\n");
                 }
-	    }
+            }
         } else {
             throw PSIEXCEPTION("Invalid SCF_SUBTYPE option! The choices for SCF_SUBTYPE are AUTO, INCORE, and OUT_OF_CORE.");
         }
@@ -1227,7 +1227,6 @@ void DFHelper::compute_sparse_pQq_blocking_p(const size_t start, const size_t st
                                              std::vector<std::shared_ptr<TwoBodyAOInt>> eri) {
     size_t begin = pshell_aggs_[start];
     size_t end = pshell_aggs_[stop + 1] - 1;
-    size_t block_size = end - begin + 1;
     size_t startind = big_skips_[begin];
     //    outfile->Printf("      MU shell: (%zu, %zu)", start, stop);
     //    outfile->Printf(", nbf_ index: (%zu, %zu), size: %zu\n", begin, end, block_size);
@@ -1285,7 +1284,6 @@ void DFHelper::compute_sparse_pQq_blocking_p_symm(const size_t start, const size
                                                   std::vector<std::shared_ptr<TwoBodyAOInt>> eri) {
     size_t begin = pshell_aggs_[start];
     size_t end = pshell_aggs_[stop + 1] - 1;
-    size_t block_size = end - begin + 1;
     size_t startind = symm_big_skips_[begin];
     //    outfile->Printf("      MU shell: (%zu, %zu)", start, stop);
     //    outfile->Printf(", nbf_ index: (%zu, %zu), size: %zu\n", begin, end, block_size);
@@ -1352,7 +1350,6 @@ void DFHelper::compute_sparse_pQq_blocking_p_symm_abw(const size_t start, const 
 ) {
     size_t begin = pshell_aggs_[start];
     size_t end = pshell_aggs_[stop + 1] - 1;
-    size_t block_size = end - begin + 1;
     size_t startind = symm_big_skips_[begin];
     //    outfile->Printf("      MU shell: (%zu, %zu)", start, stop);
     //    outfile->Printf(", nbf_ index: (%zu, %zu), size: %zu\n", begin, end, block_size);
@@ -1860,7 +1857,6 @@ void DFHelper::transform() {
     timer_on("DFH: transform()");
     // outfile->Printf("\n     ==> DFHelper:--Begin Transformations <==\n\n");
 
-    size_t nthreads = nthreads_;
 
     // reset tranposes (in case the transpose() function was called)
     tsizes_.clear();

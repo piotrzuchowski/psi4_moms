@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -98,13 +98,8 @@ void test_abc_loops_BBB();
 
 PsiReturnType cctriples(std::shared_ptr<Wavefunction> reference_wavefunction, Options &options) {
     double ETAAA, ETAAB, ETABB, ETBBB, ET;
-    long int memory;
+    int64_t memory;
     int **cachelist, *cachefiles;
-    dpdfile2 T1;
-    double **geom, *zvals, value;
-    FILE *efile;
-    int i, errcod, natom;
-    char *keyw = nullptr;
 
     init_io();
     title();

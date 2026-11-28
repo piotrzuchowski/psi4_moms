@@ -3,7 +3,7 @@
 #
 # Psi4: an open-source quantum chemistry software package
 #
-# Copyright (c) 2007-2025 The Psi4 Developers.
+# Copyright (c) 2007-2026 The Psi4 Developers.
 #
 # The copyrights for code used from other parties are included in
 # the corresponding files.
@@ -121,6 +121,17 @@ def check_non_symmetric_jk_density(name):
     if scf_type not in supp_jk_type:
         raise ValidationError("Method %s: Requires support for non-symmetric density matrices.\n"
                               "     Please set SCF_TYPE to %s" % (name, supp_string))
+
+
+def check_incremental_fock(name):
+    """
+    Ensure incremental Fock builds are off for the selected method.
+    """
+    if core.get_option('SCF', 'INCFOCK'):
+        raise ValidationError("Method %s: Requires full Fock builds.\n"
+                              "     The orbital Hessian is applied to trial densities that are not steps along\n"
+                              "     the SCF's own density sequence, which is what an incremental build accumulates against.\n"
+                              "     Please set INCFOCK to false" % (name))
 
 
 def check_disk_df(name, optstash):

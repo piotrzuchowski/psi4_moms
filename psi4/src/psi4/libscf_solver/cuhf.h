@@ -3,7 +3,7 @@
  *
  * Psi4: an open-source quantum chemistry software package
  *
- * Copyright (c) 2007-2025 The Psi4 Developers.
+ * Copyright (c) 2007-2026 The Psi4 Developers.
  *
  * The copyrights for code used from other parties are included in
  * the corresponding files.
@@ -96,7 +96,7 @@ class CUHF final : public HF {
 
     void save_density_and_energy() override;
 
-    void form_C(double shift = 0.0) override;
+    void diagonalize_orbitals(double shift = 0.0) override;
     void form_D() override;
     void form_F() override;
     void form_G() override;
